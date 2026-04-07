@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -15,20 +14,15 @@ app = typer.Typer(help="Unofficial Gradescope CLI")
 console = Console()
 
 
-def _capture_root() -> Path:
-    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    return Path("captures/raw") / timestamp
-
-
-def _client(capture: bool, env_file: Path) -> GradescopeClient:
-    return GradescopeClient.from_env(env_file, capture_root=_capture_root() if capture else None)
+def _client(env_file: Path) -> GradescopeClient:
+    return GradescopeClient.from_env(env_file)
 
 
 @app.command()
 def login(
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(False, env_file) as client:
+    with _client(env_file) as client:
         client.login(force=True)
         console.print(f"Logged in. Session saved to {client.session_path}")
 
@@ -37,7 +31,7 @@ def login(
 def status(
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(False, env_file) as client:
+    with _client(env_file) as client:
         console.print("authenticated" if client.is_logged_in() else "not authenticated")
 
 
@@ -45,7 +39,7 @@ def status(
 def logout(
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(False, env_file) as client:
+    with _client(env_file) as client:
         client.clear_persisted_session()
         console.print(f"Removed {client.session_path}")
 
@@ -53,10 +47,9 @@ def logout(
 @app.command()
 def courses(
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of a table")] = False,
-    capture: Annotated[bool, typer.Option("--capture/--no-capture", help="Record requests/responses while running")] = False,
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(capture, env_file) as client:
+    with _client(env_file) as client:
         client.login()
         dashboard = client.get_account_dashboard()
 
@@ -79,10 +72,9 @@ def courses(
 def grades(
     course_id: int,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of a table")] = False,
-    capture: Annotated[bool, typer.Option("--capture/--no-capture", help="Record requests/responses while running")] = False,
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(capture, env_file) as client:
+    with _client(env_file) as client:
         client.login()
         dashboard = client.get_course_dashboard(course_id)
 
@@ -118,10 +110,9 @@ def submission(
     assignment_id: int,
     submission_id: int,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of a table")] = False,
-    capture: Annotated[bool, typer.Option("--capture/--no-capture", help="Record requests/responses while running")] = False,
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(capture, env_file) as client:
+    with _client(env_file) as client:
         client.login()
         detail = client.get_submission_detail(course_id, assignment_id, submission_id)
 
@@ -143,10 +134,9 @@ def submission(
 def announcements(
     course_id: int,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of a table")] = False,
-    capture: Annotated[bool, typer.Option("--capture/--no-capture", help="Record requests/responses while running")] = False,
     env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
 ) -> None:
-    with _client(capture, env_file) as client:
+    with _client(env_file) as client:
         client.login()
         result = client.get_announcements(course_id)
 
@@ -163,18 +153,6 @@ def announcements(
     for item in result.announcements:
         table.add_row(item)
     console.print(table)
-
-
-@app.command("capture-session")
-def capture_session(
-    course_ids: Annotated[list[int] | None, typer.Argument(help="Optional course ids to limit the capture")] = None,
-    include_submissions: Annotated[bool, typer.Option("--include-submissions/--no-include-submissions", help="Fetch each submission page + JSON")] = True,
-    env_file: Annotated[Path, typer.Option("--env-file", help="Path to .env file")] = Path(".env"),
-) -> None:
-    capture_root = _capture_root()
-    with GradescopeClient.from_env(env_file, capture_root=capture_root) as client:
-        manifest = client.capture_session(course_ids=course_ids, include_submissions=include_submissions)
-    console.print(f"Captured {manifest['course_count']} courses to {capture_root}")
 
 
 if __name__ == "__main__":

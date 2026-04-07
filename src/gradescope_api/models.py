@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from pydantic import BaseModel, Field
 
@@ -67,8 +66,6 @@ class SubmissionArtifact(BaseModel):
     page_count: int | None = None
     pdf_ready: bool | None = None
     question_scores: list[QuestionScore] = Field(default_factory=list)
-    raw_json_path: Path | None = None
-    raw_html_path: Path | None = None
 
 
 class AnnouncementsResult(BaseModel):
@@ -78,9 +75,3 @@ class AnnouncementsResult(BaseModel):
     status_code: int
     announcements: list[str] = Field(default_factory=list)
     note: str | None = None
-
-
-class CaptureManifest(BaseModel):
-    root: Path
-    started_at: datetime
-    files: list[Path] = Field(default_factory=list)
